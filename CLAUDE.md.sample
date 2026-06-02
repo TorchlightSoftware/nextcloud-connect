@@ -1,0 +1,79 @@
+# NextCloud tooling (for Claude)
+
+Copy this file to `CLAUDE.md` and fill in the instance-specific details (shared
+folder names, board ids, etc.). `CLAUDE.md` is gitignored so those specifics
+stay local.
+
+This project gives you scoped read/write access to a NextCloud instance via a
+dedicated service account. Two thin CLI clients live in `scripts/`. They keep
+REST/WebDAV semantics visible — you pass the method and path yourself.
+
+## Credentials
+
+All tools read `.nextcloud.env` (gitignored) at the project root:
+
+```
+NEXTCLOUD_URL=https://nextcloud.example.com
+NEXTCLOUD_USER=your-service-account
+NEXTCLOUD_APP_PASSWORD=...        # NextCloud app password, not a login password
+```
+
+`lib/config.js` loads this and derives the Deck and WebDAV base URLs. If a tool
+prints "Missing credentials", the env file is absent or incomplete.
+
+## `scripts/deck` — Deck planning API (JSON REST)
+
+```
+deck <METHOD> <PATH> [JSON_BODY]
+```
+
+PATH is appended to `…/apps/deck/api/v1.0`. Raw JSON goes to stdout (pipe to
+`scripts/jq`). Exits non-zero on HTTP >= 400.
+
+```
+deck GET    /boards
+deck GET    /boards/2/stacks                       # stacks + their cards
+deck POST   /boards/2/stacks '{"title":"To Do","order":1}'
+deck POST   /boards/2/stacks/5/cards '{"title":"Wipe counters","order":1}'
+deck PUT    /boards/2/stacks/5/cards/9 '{"title":"...","owner":"your-service-account"}'
+deck DELETE /boards/2/stacks/5/cards/9
+```
+
+Deck works in numeric IDs. To act by name, GET the parent and read the id out
+first (e.g. `deck GET /boards | scripts/jq '.[] | select(.title=="...") | .id'`).
+
+## `scripts/dav` — Files (WebDAV)
+
+```
+dav <VERB> <REMOTE_PATH> [LOCAL_FILE]
+```
+
+REMOTE_PATH is relative to the service account's home. Backed by the `webdav`
+package, so listings/metadata come back as JSON (no XML).
+
+```
+dav PROPFIND "/Shared/"              # list a directory (JSON)
+dav STAT     "/Shared/notes.md"      # metadata for one entry (JSON)
+dav GET      "/Shared/notes.md"      # file contents to stdout
+dav PUT      "/Shared/notes.md" ./local.md
+dav DELETE   "/Shared/old.md"        # also deletes directories
+dav MKCOL    "/Shared/sub/"          # create directory (recursive)
+```
+
+**PUT auto-creates the parent directory.** Plain WebDAV returns `409` if the
+parent is missing; `dav PUT` runs a recursive `createDirectory` on the parent
+first, so uploading to a new nested path just works.
+
+## `scripts/jq`
+
+Shim to the jq binary bundled by the `node-jq` dependency, so jq is available
+without a system install. Use it anywhere you'd use `jq`.
+
+## What you can / can't touch
+
+- Files: any shared folders are listed here once you fill in this file. Don't
+  modify shared files unless specifically instructed to do so. The rest of the
+  service account's home is your personal content — use it for scratch storage,
+  keep it organized, and don't store any huge files without permission.
+- The credential is scoped to the service account only — you cannot see other
+  users' files or boards unless they are explicitly shared with it.

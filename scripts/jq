@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# jq — shim to the jq binary bundled by the node-jq dependency, so jq is
+# available from package.json alone (no system install / sudo required).
+# Usage: same as jq, e.g.  scripts/deck GET /boards | scripts/jq '.[].title'
+exec "$(dirname "$0")/../node_modules/node-jq/bin/jq" "$@"

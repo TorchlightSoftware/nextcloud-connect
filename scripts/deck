@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+// deck — thin REST client for the NextCloud Deck API.
+//
+// Usage: deck <METHOD> <PATH> [JSON_BODY]
+//   deck GET    /boards
+//   deck GET    /boards/2/stacks
+//   deck POST   /boards/2/stacks '{"title":"To Do","order":1}'
+//   deck PUT    /boards/2/stacks/5/cards/9 '{"title":"Wipe counters"}'
+//   deck DELETE /boards/2/stacks/5/cards/9
+//
+// PATH is appended to the Deck API base. The raw JSON response is written to
+// stdout (pipe to `scripts/jq` for shaping). Exits non-zero on HTTP >= 400.
+import { deckBase, user, pass } from '../lib/config.js';
+
+const [method, path, body] = process.argv.slice(2);
+
+if (!method || !path) {
+  console.error('Usage: deck <METHOD> <PATH> [JSON_BODY]');
+  process.exit(2);
+}
+
+const auth = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
+
+const res = await fetch(deckBase + path, {
+  method: method.toUpperCase(),
+  headers: {
+    Authorization: auth,
+    'OCS-APIRequest': 'true',
+    'Content-Type': 'application/json',
+  },
+  body: body ?? undefined,
+});
+
+const text = await res.text();
+process.stdout.write(text.endsWith('\n') ? text : text + '\n');
+
+if (!res.ok) {
+  console.error(`HTTP ${res.status} ${res.statusText}`);
+  process.exit(1);
+}

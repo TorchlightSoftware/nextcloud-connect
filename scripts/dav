@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// dav — thin WebDAV client for the `claude` user's NextCloud Files.
+//
+// Backed by the `webdav` npm package, so responses come back as plain JS
+// objects (no XML handling). REMOTE_PATH is relative to the user's home.
+//
+// Usage: dav <VERB> <REMOTE_PATH> [LOCAL_FILE]
+//   dav PROPFIND "/Shared/"              list a directory (JSON)
+//   dav STAT     "/Shared/notes.md"      metadata for one entry (JSON)
+//   dav GET      "/Shared/notes.md"      print file contents to stdout
+//   dav PUT      "/Shared/notes.md" ./local.md   upload a local file
+//   dav DELETE   "/Shared/old.md"        delete a file
+//   dav MKCOL    "/Shared/sub/"          create a directory (recursive)
+//
+// Note on PUT: WebDAV returns 409 if the parent directory is missing, so PUT
+// creates the parent path (recursively) before uploading.
+import { readFileSync } from 'node:fs';
+import { dirname } from 'node:path/posix';
+import { createClient } from 'webdav';
+import { davBase, user, pass } from '../lib/config.js';
+
+const [verb, remotePath, localFile] = process.argv.slice(2);
+
+if (!verb || !remotePath) {
+  console.error('Usage: dav <PROPFIND|STAT|GET|PUT|DELETE|MKCOL> <REMOTE_PATH> [LOCAL_FILE]');
+  process.exit(2);
+}
+
+const client = createClient(davBase, { username: user, password: pass });
+const print = (value) => process.stdout.write(JSON.stringify(value, null, 2) + '\n');
+
+const run = async () => {
+  switch (verb.toUpperCase()) {
+    case 'PROPFIND':
+      return print(await client.getDirectoryContents(remotePath));
+    case 'STAT':
+      return print(await client.stat(remotePath));
+    case 'GET':
+      return process.stdout.write(await client.getFileContents(remotePath, { format: 'text' }));
+    case 'PUT': {
+      if (!localFile) {
+        console.error('PUT requires a LOCAL_FILE argument');
+        process.exit(2);
+      }
+      const parent = dirname(remotePath);
+      if (parent && parent !== '/' && parent !== '.') {
+        await client.createDirectory(parent, { recursive: true });
+      }
+      return client.putFileContents(remotePath, readFileSync(localFile));
+    }
+    case 'DELETE':
+      return client.deleteFile(remotePath);
+    case 'MKCOL':
+      return client.createDirectory(remotePath, { recursive: true });
+    default:
+      console.error(`Unknown verb: ${verb}`);
+      process.exit(2);
+  }
+};
+
+// WebDAV client methods reject on HTTP errors; surface a clean message and fail.
+try {
+  await run();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
