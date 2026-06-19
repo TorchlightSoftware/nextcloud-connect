@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// import-trello — migrate Trello board JSON exports into new Nextcloud Deck
+// boards (owned by the `claude` service account). Open lists/cards only.
+//
+//   usage: import-trello "<board.json>" ["<board.json>" ...]
+//          import-trello all
+//
+// Per board: create board -> clear Deck's default labels -> create the named
+// Trello labels -> create stacks (open lists) -> create cards (open, with
+// description = desc + checklists + comments) -> assign labels -> upload file
+// attachments natively from trello-connect/.staging.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { deck, uploadAttachment, postComment } from '../lib/deck-api.js';
+import {
+  openStacks, openCards, namedLabels, cardLabelIds, labelColor,
+  cardDescription, cardComments, commentMessage, fileAttachments,
+} from '../lib/trello-transform.js';
+
+const ncRoot = resolve(import.meta.dirname, '..');
+const projectRoot = resolve(ncRoot, '..');
+const scratchDir = resolve(ncRoot, 'scratch');
+const stagingDir = resolve(projectRoot, 'trello-connect/.staging');
+const resultPath = resolve(scratchDir, 'import-result.json');
+const BOARD_COLOR = '0082c9';
+
+// attachmentId -> staged file path (files were saved as `<attachmentId>-<name>`).
+const stagedById = () => {
+  const map = new Map();
+  for (const f of readdirSync(stagingDir)) map.set(f.slice(0, 24), join(stagingDir, f));
+  return map;
+};
+
+const importBoard = async (board, staged) => {
+  console.log(`\n=== ${board.name} ===`);
+  const { id: boardId } = await deck('POST', '/boards', { title: board.name, color: BOARD_COLOR });
+  console.log(`  board ${boardId}`);
+
+  // Clear Deck's auto-created default labels so a board reflects only Trello's.
+  const full = await deck('GET', `/boards/${boardId}`);
+  for (const lbl of full.labels ?? []) await deck('DELETE', `/boards/${boardId}/labels/${lbl.id}`);
+
+  // Create the named labels; map Trello label id -> Deck label id.
+  const labelMap = new Map();
+  for (const lbl of namedLabels(board)) {
+    const dl = await deck('POST', `/boards/${boardId}/labels`, { title: lbl.name, color: labelColor(lbl) });
+    labelMap.set(lbl.id, dl.id);
+  }
+
+  const counts = { stacks: 0, cards: 0, labels: 0, comments: 0, attachments: 0 };
+  for (const [li, list] of openStacks(board).entries()) {
+    const stack = await deck('POST', `/boards/${boardId}/stacks`, { title: list.name, order: li });
+    counts.stacks++;
+    for (const [ci, card] of openCards(board, list.id).entries()) {
+      const dc = await deck('POST', `/boards/${boardId}/stacks/${stack.id}/cards`, {
+        title: card.name, type: 'plain', order: ci, description: cardDescription(board, card),
+      });
+      counts.cards++;
+
+      for (const tlid of cardLabelIds(card)) {
+        const deckLabelId = labelMap.get(tlid);
+        if (deckLabelId == null) continue;
+        await deck('PUT', `/boards/${boardId}/stacks/${stack.id}/cards/${dc.id}/assignLabel`, { labelId: deckLabelId });
+        counts.labels++;
+      }
+
+      for (const c of cardComments(board, card)) {
+        await postComment(dc.id, commentMessage(c));
+        counts.comments++;
+      }
+
+      for (const att of fileAttachments(card)) {
+        const path = staged.get(att.id);
+        if (!path) { console.error(`    ! missing staged file ${att.id} (${att.name})`); continue; }
+        await uploadAttachment(boardId, stack.id, dc.id, readFileSync(path), att.name);
+        counts.attachments++;
+      }
+    }
+  }
+  console.log(`  stacks=${counts.stacks} cards=${counts.cards} labels=${counts.labels} comments=${counts.comments} attachments=${counts.attachments}`);
+  return { board: board.name, boardId, ...counts };
+};
+
+const isBoardFile = (f) =>
+  f.endsWith('.json') && f !== 'import-result.json' && !f.startsWith('attachments-manifest');
+
+const main = async () => {
+  const args = process.argv.slice(2);
+  const files = args[0] === 'all' ? readdirSync(scratchDir).filter(isBoardFile) : args;
+  if (!files.length) { console.error('usage: import-trello "<board.json>" [...] | all'); process.exit(2); }
+
+  const staged = stagedById();
+  const results = [];
+  for (const f of files) {
+    const board = JSON.parse(readFileSync(resolve(scratchDir, f), 'utf8'));
+    results.push(await importBoard(board, staged));
+  }
+  writeFileSync(resultPath, JSON.stringify(results, null, 2) + '\n');
+  console.log(`\nResult manifest: ${resultPath}`);
+};
+
+await main();

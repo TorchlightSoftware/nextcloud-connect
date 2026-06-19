@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// add-event — stage festival/market opportunities onto the Deck "Events" board.
+//
+//   add-event <record.json> [record.json ...]   # explicit files
+//   add-event all                               # every *.json in the staging dir
+//
+// One JSON file = one event (the Deck API creates a single card per POST). The
+// whole batch is validated up front — if ANY file is invalid nothing is written
+// — then staged via the shared deck-staging engine: the opportunity-type tags
+// and status labels are ensured on the board, each card routes to its town's
+// column, its due date is set to the event's first day, and a card whose title
+// already exists in that column is skipped (re-runs are safe).
+//
+// Staging dir: scratch/events/ (files starting with `_` are templates and are
+// ignored by `all`). Target board defaults to Events, overridable via
+// EVENT_BOARD for testing against a scratch board.
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { stageToDeck } from '../lib/deck-staging.js';
+import {
+  validateEvent, renderDescription, labelsOf, dueDateOf,
+  TAGS, TAG_COLORS, STATUSES, STATUS_COLORS,
+} from '../lib/event.js';
+
+const BOARD = process.env.EVENT_BOARD ?? 'Events';
+const stagingDir = resolve(import.meta.dirname, '../scratch/events');
+
+// `all` picks up every staged record; `_`-prefixed files are templates.
+const isRecordFile = (f) => f.endsWith('.json') && !f.startsWith('_');
+
+const loadRecords = (files) =>
+  files.map((f) => ({ file: f, record: JSON.parse(readFileSync(resolve(stagingDir, f), 'utf8')) }));
+
+// How an event record maps onto the Events board: routed to its town's column,
+// tagged with its opportunity type(s) + workflow status, dated to its first day.
+const spec = {
+  boardName: BOARD,
+  ensureLabels: [
+    ...TAGS.map((title) => ({ title, color: TAG_COLORS[title] })),
+    ...STATUSES.map((title) => ({ title, color: STATUS_COLORS[title] })),
+  ],
+  validate: validateEvent,
+  titleOf: (r) => r.name,
+  stackOf: (r) => r.town,
+  render: renderDescription,
+  labelsOf,
+  dueDateOf,
+};
+
+const main = async () => {
+  const args = process.argv.slice(2);
+  if (!args.length) { console.error('usage: add-event <record.json> [...] | all'); process.exit(2); }
+  const files = args[0] === 'all' ? readdirSync(stagingDir).filter(isRecordFile) : args;
+  if (!files.length) { console.error('no record files to process'); process.exit(2); }
+
+  await stageToDeck(loadRecords(files), spec);
+};
+
+main().catch((err) => { console.error(err.message); process.exit(1); });

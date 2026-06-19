@@ -10,7 +10,7 @@
 //
 // PATH is appended to the Deck API base. The raw JSON response is written to
 // stdout (pipe to `scripts/jq` for shaping). Exits non-zero on HTTP >= 400.
-import { deckBase, user, pass } from '../lib/config.js';
+import { deckBase, basicAuth } from '../lib/config.js';
 
 const [method, path, body] = process.argv.slice(2);
 
@@ -19,12 +19,10 @@ if (!method || !path) {
   process.exit(2);
 }
 
-const auth = 'Basic ' + Buffer.from(`${user}:${pass}`).toString('base64');
-
 const res = await fetch(deckBase + path, {
   method: method.toUpperCase(),
   headers: {
-    Authorization: auth,
+    Authorization: basicAuth,
     'OCS-APIRequest': 'true',
     'Content-Type': 'application/json',
   },

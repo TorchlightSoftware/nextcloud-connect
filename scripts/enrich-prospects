@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// enrich-prospects — push re-rendered descriptions to existing Prospect cards.
+//
+//   enrich-prospects                 # dry run: report MATCH / DRIFT / DONE per card
+//   enrich-prospects --apply         # write the updated descriptions to the board
+//   enrich-prospects --only=<text>   # restrict to records whose name contains <text>
+//
+// `add-prospect` only ever CREATES cards (it skips any title that already
+// exists), so once a card is on the board there is no path to refresh its
+// description from the JSON record. This tool is that path: it re-renders each
+// staged record and PUTs the result onto the matching card. Today that surfaces
+// the new `mapsQuery` → Google Maps link, but it is generic — any record edit
+// re-rendered by `renderDescription` flows through here.
+//
+// Non-destructive by construction: a card is only rewritten when its live
+// description still equals the record rendered WITHOUT its maps link (i.e. the
+// card is exactly what the importer last wrote). Anything else — a hand-edited
+// card, or a record whose other fields drifted from the board — is reported as
+// DRIFT and left untouched, so we never clobber work done on the board.
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { deck } from '../lib/deck-api.js';
+import { renderDescription } from '../lib/prospect.js';
+
+const BOARD = process.env.PROSPECT_BOARD ?? 'Wholesale';
+const STACK = process.env.PROSPECT_STACK ?? 'Prospects';
+const stagingDir = resolve(import.meta.dirname, '../scratch/prospects');
+const apply = process.argv.includes('--apply');
+const onlyArg = process.argv.find((a) => a.startsWith('--only='));
+const only = onlyArg ? onlyArg.slice('--only='.length).toLowerCase() : null;
+
+const isRecordFile = (f) => f.endsWith('.json') && !f.startsWith('_');
+const norm = (s) => (s ?? '').trim();
+const key = (title) => norm(title).toLowerCase();
+
+const findBoard = async (title) => {
+  const board = (await deck('GET', '/boards')).find((b) => b.title === title);
+  if (!board) throw new Error(`board "${title}" not found`);
+  return board;
+};
+
+const findStack = async (boardId, title) => {
+  const stack = (await deck('GET', `/boards/${boardId}/stacks`)).find((s) => s.title === title);
+  if (!stack) throw new Error(`stack "${title}" not found on board ${boardId}`);
+  return stack;
+};
+
+// Re-render a card body from a record. The "pre-maps" rendering is the record
+// as the importer last wrote it; comparing the live description against it tells
+// us whether the card is pristine (safe to refresh) or has diverged.
+const renderWith = (record) => renderDescription(record);
+const renderWithout = (record) => renderDescription({ ...record, mapsQuery: '' });
+
+const updateCard = (boardId, stackId, card, description) =>
+  deck('PUT', `/boards/${boardId}/stacks/${stackId}/cards/${card.id}`, {
+    title: card.title,
+    type: card.type ?? 'plain',
+    owner: card.owner,
+    order: card.order,
+    description,
+  });
+
+const main = async () => {
+  const records = readdirSync(stagingDir)
+    .filter(isRecordFile)
+    .map((f) => ({ file: f, record: JSON.parse(readFileSync(resolve(stagingDir, f), 'utf8')) }))
+    .filter(({ record }) => !only || (record.name ?? '').toLowerCase().includes(only));
+
+  const board = await findBoard(BOARD);
+  const stack = await findStack(board.id, STACK);
+  const cardByTitle = new Map((stack.cards ?? []).map((c) => [key(c.title), c]));
+
+  const tally = { done: 0, update: 0, drift: 0, nocard: 0 };
+
+  for (const { file, record } of records) {
+    const card = cardByTitle.get(key(record.name));
+    if (!card) { tally.nocard++; continue; } // record not staged in this stack
+
+    const live = norm(card.description);
+    const next = norm(renderWith(record));
+    const pristine = norm(renderWithout(record));
+
+    if (live === next) { tally.done++; continue; }            // already enriched
+
+    if (live !== pristine) {                                   // diverged — never clobber
+      tally.drift++;
+      console.log(`DRIFT  ${record.name}  (live card differs from record; skipped)`);
+      continue;
+    }
+
+    tally.update++;
+    const hasMap = next !== pristine;
+    console.log(`${apply ? 'UPDATE' : 'WOULD '} ${record.name}${hasMap ? '  +map' : ''}`);
+    if (apply) await updateCard(board.id, stack.id, card, renderWith(record));
+  }
+
+  console.log(
+    `\n${apply ? 'Applied' : 'Dry run'}: ${tally.update} ${apply ? 'updated' : 'to update'}, ` +
+    `${tally.done} already current, ${tally.drift} drifted (skipped), ${tally.nocard} record(s) not on this stack.`
+  );
+};
+
+await main();

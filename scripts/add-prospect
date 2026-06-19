@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// add-prospect — stage wholesale leads into the Deck "Prospects" list.
+//
+//   add-prospect <record.json> [record.json ...]   # explicit files
+//   add-prospect all                               # every *.json in the staging dir
+//
+// One JSON file = one prospect record (the Deck API creates a single card per
+// POST; there is no batch endpoint, so the file is the natural unit). The whole
+// batch is validated up front — if ANY file is invalid nothing is written — then
+// staged via the shared deck-staging engine: category labels are ensured on the
+// board, cards whose title already exists in the list are skipped (re-runs are
+// safe), and each new card is tagged with its status + category labels.
+//
+// Staging dir: scratch/prospects/ (files starting with `_` are templates and
+// are ignored by `all`). Target board/stack default to Wholesale/Prospects and
+// are overridable via PROSPECT_BOARD / PROSPECT_STACK for testing.
+import { readdirSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { stageToDeck } from '../lib/deck-staging.js';
+import {
+  validateProspect, renderDescription, statusOf, CATEGORIES, CATEGORY_COLORS,
+} from '../lib/prospect.js';
+
+const BOARD = process.env.PROSPECT_BOARD ?? 'Wholesale';
+const STACK = process.env.PROSPECT_STACK ?? 'Prospects';
+const stagingDir = resolve(import.meta.dirname, '../scratch/prospects');
+
+// `all` picks up every staged record; `_`-prefixed files are templates.
+const isRecordFile = (f) => f.endsWith('.json') && !f.startsWith('_');
+
+const loadRecords = (files) =>
+  files.map((f) => ({ file: f, record: JSON.parse(readFileSync(resolve(stagingDir, f), 'utf8')) }));
+
+// How a prospect record maps onto the Wholesale board: one fixed stack, a card
+// tagged with its pipeline status + its category.
+const spec = {
+  boardName: BOARD,
+  ensureLabels: CATEGORIES.map((title) => ({ title, color: CATEGORY_COLORS[title] })),
+  validate: validateProspect,
+  titleOf: (r) => r.name,
+  stackOf: () => STACK,
+  render: renderDescription,
+  labelsOf: (r) => [statusOf(r), r.category],
+  dueDateOf: () => undefined,
+};
+
+const main = async () => {
+  const args = process.argv.slice(2);
+  if (!args.length) { console.error('usage: add-prospect <record.json> [...] | all'); process.exit(2); }
+  const files = args[0] === 'all' ? readdirSync(stagingDir).filter(isRecordFile) : args;
+  if (!files.length) { console.error('no record files to process'); process.exit(2); }
+
+  await stageToDeck(loadRecords(files), spec);
+};
+
+main().catch((err) => { console.error(err.message); process.exit(1); });

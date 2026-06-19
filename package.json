@@ -8,6 +8,9 @@
     "deck": "scripts/deck",
     "dav": "scripts/dav"
   },
+  "scripts": {
+    "test": "node --test"
+  },
   "dependencies": {
     "node-jq": "^6.3.1",
     "webdav": "^5.10.0"
