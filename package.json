@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "node-jq": "^6.3.1",
-    "webdav": "^5.10.0"
+    "webdav": "^5.10.0",
+    "zod": "^4.6.7"
   }
 }

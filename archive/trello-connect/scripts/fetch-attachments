@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+// fetch-attachments — download Trello card file-attachments and upload them to
+// NextCloud Files, writing a manifest the Deck import will use to link each
+// file back to its card.
+//
+//   source:      ../nextcloud-connect/scratch/*.json   (Trello JSON board exports)
+//   destination: NextCloud /Clean Kitchen/trello-attachments/<board>/<cardId>/<file>
+//   auth:        Trello OAuth1 header (required for downloading uploads)
+//   upload:      reuses the nextcloud-connect `dav` client (PUT auto-creates dirs)
+//
+// Scope: only open (non-archived) cards and isUpload attachments.
+// Flags: --dry-run lists the jobs without touching the network.
+import { readdirSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { resolve, join, basename } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { authHeader } from '../lib/config.js';
+
+const root = resolve(import.meta.dirname, '..');
+const projectRoot = resolve(root, '..');
+const scratchDir = resolve(projectRoot, 'nextcloud-connect/scratch');
+const davTool = resolve(projectRoot, 'nextcloud-connect/scripts/dav');
+const stagingDir = resolve(root, '.staging');
+const manifestPath = resolve(root, 'attachments-manifest.json');
+const remoteBase = '/Clean Kitchen/trello-attachments';
+
+const dryRun = process.argv.includes('--dry-run');
+
+const slug = (s) => s.toLowerCase().trim().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '');
+const safeName = (s) => (s || '').replace(/[\/\\]/g, '_').trim();
+
+// Pure: a Trello board export -> the attachment jobs we need to perform.
+const jobsForBoard = (board) => {
+  const boardSlug = slug(board.name);
+  return board.cards
+    .filter((card) => !card.closed)
+    .flatMap((card) =>
+      (card.attachments || [])
+        .filter((a) => a.isUpload)
+        .map((a) => ({
+          boardName: board.name,
+          boardSlug,
+          cardId: card.id,
+          cardName: card.name,
+          attachmentId: a.id,
+          name: safeName(a.name) || basename(new URL(a.url).pathname),
+          bytes: a.bytes,
+          trelloUrl: a.url,
+        }))
+    );
+};
+
+// Assign each job a collision-free remote path (unique filename within a card).
+const withRemotePaths = (jobs) => {
+  const usedPerCard = new Map();
+  return jobs.map((job) => {
+    const used = usedPerCard.get(job.cardId) ?? new Set();
+    const name = used.has(job.name) ? `${job.attachmentId}-${job.name}` : job.name;
+    used.add(name);
+    usedPerCard.set(job.cardId, used);
+    return { ...job, remotePath: `${remoteBase}/${job.boardSlug}/${job.cardId}/${name}` };
+  });
+};
+
+const download = async (url) => {
+  const res = await fetch(url, { headers: { Authorization: authHeader } });
+  if (!res.ok) throw new Error(`download HTTP ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+};
+
+const dav = (args) => execFileSync(davTool, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+
+const loadJobs = () => {
+  const boards = readdirSync(scratchDir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(scratchDir, f), 'utf8')));
+  return { boards, jobs: withRemotePaths(boards.flatMap(jobsForBoard)) };
+};
+
+const main = async () => {
+  const { boards, jobs } = loadJobs();
+  console.log(`Found ${jobs.length} file-attachments across ${boards.length} board exports.`);
+
+  if (dryRun) {
+    for (const j of jobs) console.log(`  ${j.remotePath}  (${j.bytes} bytes)`);
+    return;
+  }
+
+  mkdirSync(stagingDir, { recursive: true });
+  const manifest = [];
+  let ok = 0;
+
+  for (const [i, job] of jobs.entries()) {
+    const tag = `[${i + 1}/${jobs.length}] ${job.remotePath}`;
+    try {
+      const buf = await download(job.trelloUrl);
+      if (job.bytes != null && buf.length !== job.bytes)
+        throw new Error(`size mismatch on download: got ${buf.length}, expected ${job.bytes}`);
+      const localPath = join(stagingDir, `${job.attachmentId}-${job.name}`);
+      writeFileSync(localPath, buf);
+      dav(['PUT', job.remotePath, localPath]);
+      manifest.push({ ...job, downloadedBytes: buf.length, status: 'ok' });
+      ok++;
+      console.log(`  ✓ ${tag}`);
+    } catch (err) {
+      manifest.push({ ...job, status: 'error', error: err.message });
+      console.error(`  ✗ ${tag} — ${err.message}`);
+    }
+  }
+
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  console.log(`\nUploaded ${ok}/${jobs.length}. Manifest: ${manifestPath}`);
+  if (ok !== jobs.length) process.exit(1);
+};
+
+await main();

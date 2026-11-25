@@ -11,6 +11,7 @@
 // attachments natively from trello-connect/.staging.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { scratchDir } from '../lib/config.js';
 import { deck, uploadAttachment, postComment } from '../lib/deck-api.js';
 import {
   openStacks, openCards, namedLabels, cardLabelIds, labelColor,
@@ -19,7 +20,6 @@ import {
 
 const ncRoot = resolve(import.meta.dirname, '..');
 const projectRoot = resolve(ncRoot, '..');
-const scratchDir = resolve(ncRoot, 'scratch');
 const stagingDir = resolve(projectRoot, 'trello-connect/.staging');
 const resultPath = resolve(scratchDir, 'import-result.json');
 const BOARD_COLOR = '0082c9';

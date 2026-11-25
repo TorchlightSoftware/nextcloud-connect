@@ -11,11 +11,12 @@
 // column, its due date is set to the event's first day, and a card whose title
 // already exists in that column is skipped (re-runs are safe).
 //
-// Staging dir: scratch/events/ (files starting with `_` are templates and are
-// ignored by `all`). Target board defaults to Events, overridable via
-// EVENT_BOARD for testing against a scratch board.
+// Staging dir: scratch/<instance>/events/ (files starting with `_` are
+// templates and are ignored by `all`). Target board defaults to Events,
+// overridable via EVENT_BOARD for testing against a scratch board.
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { scratchDir } from '../lib/config.js';
 import { stageToDeck } from '../lib/deck-staging.js';
 import {
   validateEvent, renderDescription, labelsOf, dueDateOf,
@@ -23,7 +24,7 @@ import {
 } from '../lib/event.js';
 
 const BOARD = process.env.EVENT_BOARD ?? 'Events';
-const stagingDir = resolve(import.meta.dirname, '../scratch/events');
+const stagingDir = resolve(scratchDir, 'events');
 
 // `all` picks up every staged record; `_`-prefixed files are templates.
 const isRecordFile = (f) => f.endsWith('.json') && !f.startsWith('_');

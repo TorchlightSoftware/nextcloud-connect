@@ -48,7 +48,10 @@ test('renderDescription leads with the opportunity read-out and shows placeholde
   const body = renderDescription({ ...base, tags: ['booth', 'partner'], venue: 'Town Park' });
   assert.match(body, /\*\*Opportunity:\*\* booth, partner/);
   assert.match(body, /\*\*Venue \/ location:\*\* Town Park/);
-  assert.match(body, /\*\*Phone:\*\* _unknown_/);
+  // an absent field keeps its heading but renders a blank slot, not "_unknown_"
+  assert.match(body, /\*\*Phone:\*\* *\n/);
+  assert.doesNotMatch(body, /\*\*Phone:\*\* _unknown_/);
+  // Source is a separate deliberate placeholder, still shown when missing
   assert.match(body, /\*\*Source:\*\* _unknown_/);
 });
 

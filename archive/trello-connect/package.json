@@ -1,0 +1,10 @@
+{
+  "name": "trello-connect",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Trello-side migration tooling: fetch card attachments for import into NextCloud Deck.",
+  "bin": {
+    "fetch-attachments": "scripts/fetch-attachments"
+  }
+}

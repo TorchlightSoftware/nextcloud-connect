@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// verify-attachments — reconcile the upload manifest against NextCloud.
+// For every "ok" entry, STAT the remote path and confirm the stored size
+// matches what we downloaded from Trello. Exits non-zero on any mismatch.
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const root = resolve(import.meta.dirname, '..');
+const davTool = resolve(root, '..', 'nextcloud-connect/scripts/dav');
+const manifest = JSON.parse(readFileSync(resolve(root, 'attachments-manifest.json'), 'utf8'));
+
+const remoteSize = (remotePath) => {
+  const out = execFileSync(davTool, ['STAT', remotePath], { encoding: 'utf8' });
+  return JSON.parse(out).size;
+};
+
+const uploaded = manifest.filter((m) => m.status === 'ok');
+let pass = 0;
+const failures = [];
+
+for (const m of uploaded) {
+  try {
+    const size = remoteSize(m.remotePath);
+    if (size === m.downloadedBytes) pass++;
+    else failures.push(`${m.remotePath}: remote ${size} != expected ${m.downloadedBytes}`);
+  } catch (err) {
+    failures.push(`${m.remotePath}: ${err.message.split('\n')[0]}`);
+  }
+}
+
+console.log(`Verified ${pass}/${uploaded.length} files match expected size in NextCloud.`);
+const errored = manifest.filter((m) => m.status !== 'ok');
+if (errored.length) console.log(`(${errored.length} entries were not uploaded — status != ok)`);
+for (const f of failures) console.error(`  ✗ ${f}`);
+if (failures.length) process.exit(1);

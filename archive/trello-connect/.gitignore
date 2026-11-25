@@ -1,0 +1,4 @@
+.trello.env
+.staging/
+attachments-manifest.json
+node_modules/

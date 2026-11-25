@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// export-board — copy Deck boards out of an instance into local files, so they
+// can be reviewed, kept, or recreated on another instance. Read-only on Deck.
+//
+//   export-board all                          # every board the claude account can see
+//   export-board "<board title>" [...]        # named boards
+//
+// Per board, under scratch/<instance>/export/<board-slug>/:
+//   raw.json       the Deck API responses verbatim (board, stacks, archived
+//                  stacks, comments by card id) — the full-fidelity record
+//   snapshot.json  the portable BoardSnapshot (lib/board-snapshot.js) that an
+//                  import recreates the board from
+//
+// A board with card attachments is refused: a snapshot holds no file bytes.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { instance, url, scratchDir } from '../lib/config.js';
+import { deck, findBoard, getComments } from '../lib/deck-api.js';
+import { toSnapshot, cardsWithAttachments, boardSlug } from '../lib/board-snapshot.js';
+
+const exportDir = resolve(scratchDir, 'export');
+
+// Every Deck response a board's export is built from.
+const readBoard = async (boardId) => {
+  const [board, stacks, archivedStacks] = await Promise.all([
+    deck('GET', `/boards/${boardId}`),
+    deck('GET', `/boards/${boardId}/stacks`),
+    deck('GET', `/boards/${boardId}/stacks/archived`),
+  ]);
+  const cardIds = [...stacks, ...archivedStacks].flatMap((s) => s.cards ?? []).map((c) => c.id);
+  const commentsByCard = Object.fromEntries(
+    await Promise.all(cardIds.map(async (id) => [id, await getComments(id)]))
+  );
+  return { board, stacks, archivedStacks, commentsByCard };
+};
+
+const writeJson = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
+
+const exportBoard = async (boardId, exportedAt) => {
+  const raw = await readBoard(boardId);
+  const withFiles = cardsWithAttachments([...raw.stacks, ...raw.archivedStacks]);
+  if (withFiles.length) {
+    const names = withFiles.map((c) => `${c.title} (${c.attachmentCount})`).join('; ');
+    throw new Error(`board "${raw.board.title}" has attachments the export cannot carry: ${names}`);
+  }
+
+  const snapshot = toSnapshot({ source: { instance, url, exportedAt }, ...raw });
+  const dir = resolve(exportDir, boardSlug(snapshot.board.title));
+  mkdirSync(dir, { recursive: true });
+  writeJson(resolve(dir, 'raw.json'), raw);
+  writeJson(resolve(dir, 'snapshot.json'), snapshot);
+
+  const cards = snapshot.stacks.flatMap((s) => s.cards);
+  const comments = cards.reduce((n, c) => n + c.comments.length, 0);
+  console.log(
+    `✓ ${snapshot.board.title}: ${snapshot.stacks.length} stacks, ${cards.length} cards, ` +
+      `${snapshot.board.labels.length} labels, ${comments} comments -> ${dir}`
+  );
+};
+
+const boardIdsFor = async (args) =>
+  args[0] === 'all'
+    ? (await deck('GET', '/boards')).map((b) => b.id)
+    : Promise.all(args.map(async (title) => (await findBoard(title)).id));
+
+const main = async () => {
+  const args = process.argv.slice(2);
+  if (!args.length) {
+    console.error('usage: export-board all | "<board title>" [...]');
+    process.exit(2);
+  }
+  const exportedAt = new Date().toISOString();
+  for (const id of await boardIdsFor(args)) await exportBoard(id, exportedAt);
+};
+
+await main();

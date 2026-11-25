@@ -19,12 +19,13 @@
 // DRIFT and left untouched, so we never clobber work done on the board.
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { scratchDir } from '../lib/config.js';
 import { deck } from '../lib/deck-api.js';
 import { renderDescription } from '../lib/prospect.js';
 
 const BOARD = process.env.PROSPECT_BOARD ?? 'Wholesale';
 const STACK = process.env.PROSPECT_STACK ?? 'Prospects';
-const stagingDir = resolve(import.meta.dirname, '../scratch/prospects');
+const stagingDir = resolve(scratchDir, 'prospects');
 const apply = process.argv.includes('--apply');
 const onlyArg = process.argv.find((a) => a.startsWith('--only='));
 const only = onlyArg ? onlyArg.slice('--only='.length).toLowerCase() : null;

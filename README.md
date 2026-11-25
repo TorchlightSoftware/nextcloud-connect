@@ -1,9 +1,14 @@
 # nextcloud-connect — scoped NextCloud access for Claude
 
 Small CLI tooling that lets Claude (the assistant) read and write a **scoped**
-slice of a NextCloud instance — a shared **Deck** board for planning and a
-shared **Files** folder — using a dedicated, limited service account rather than
-admin credentials.
+slice of one or more NextCloud instances — shared **Deck** boards for planning
+and shared **Files** folders — using a dedicated, limited service account per
+instance rather than admin credentials.
+
+Each instance gets a directory under `instances/<name>/` holding its `.env`,
+and a scratch area under `scratch/<name>/`. Every tool selects the instance via
+the `NC_INSTANCE` env var (e.g. `NC_INSTANCE=sproutz scripts/deck GET /boards`)
+and fails loudly when it's unset.
 
 ## Why a dedicated account
 
@@ -34,16 +39,17 @@ shared with `claude`, and you revoke a single app password.
      delete stacks/archive the board).
    - **Files:** open the folder → **Share** → add `claude` → read or read/write.
 
-4. **Create your config files** from the samples (both targets are gitignored):
+4. **Create the instance config** from the sample (`instances/*/.env` is
+   gitignored):
 
    ```
-   cp .nextcloud.env.sample .nextcloud.env
-   cp CLAUDE.md.sample CLAUDE.md
-   chmod 600 .nextcloud.env          # it's a plaintext secret
+   mkdir -p instances/<name> scratch/<name>
+   cp instances/sample.env instances/<name>/.env
+   chmod 600 instances/<name>/.env   # it's a plaintext secret
    ```
 
-   Then edit `.nextcloud.env` with your instance URL, the service account
-   username, and the app password from step 2:
+   Then edit `instances/<name>/.env` with your instance URL, the service
+   account username, and the app password from step 2:
 
    ```
    NEXTCLOUD_URL=https://nextcloud.example.com
@@ -51,8 +57,8 @@ shared with `claude`, and you revoke a single app password.
    NEXTCLOUD_APP_PASSWORD=<the app password from step 2>
    ```
 
-   And edit `CLAUDE.md` to fill in your instance-specific details (shared
-   folder names, board ids).
+   Record the instance-specific details (shared folder names, board ids) where
+   your Claude sessions will see them — e.g. `~/.claude/tools.md`.
 
 5. **Install dependencies:** `npm install` (pulls `webdav` and `node-jq`).
 
