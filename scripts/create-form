@@ -1,0 +1,25 @@
+#!/usr/bin/env node
+// create-form — create a live NextCloud form from a Form Spec (see lib/form.js).
+//
+//   create-form forms/trades-interest-survey.json
+//
+// The spec is validated in full before anything is sent. Each run creates a NEW
+// form; it does not update an existing one. Prints the new form's id, link and
+// question count.
+import { readFileSync } from 'node:fs';
+import { url } from '../lib/config.js';
+import { createForm } from '../lib/forms-api.js';
+
+const [specFile] = process.argv.slice(2);
+if (!specFile) { console.error('usage: create-form <spec.json>'); process.exit(2); }
+
+const spec = JSON.parse(readFileSync(specFile, 'utf8'));
+try {
+  const form = await createForm(spec);
+  console.log(`form ${form.id}: ${form.title}`);
+  console.log(`  ${url}/apps/forms/${form.hash}`);
+  console.log(`  ${form.questions.length} questions, shared with ${form.shares.map((s) => s.displayName || s.shareWith).join(', ') || 'nobody'}`);
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}

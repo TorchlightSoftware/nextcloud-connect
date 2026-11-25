@@ -1,0 +1,131 @@
+{
+  "title": "Trades Interest Survey",
+  "description": "This survey helps us understand how trades businesses keep their books and run the back office.  If you'd like to talk more, leave your info at the end and we'll buy you a coffee!",
+  "submitMultiple": true,
+  "shares": [
+    {
+      "shareType": 1,
+      "shareWith": "Team",
+      "permissions": [
+        "submit",
+        "edit",
+        "results"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "type": "multiple_unique",
+      "text": "What's your trade?",
+      "options": [
+        "HVAC",
+        "Roofing",
+        "Plumbing",
+        "Electrical",
+        "General Contractor",
+        "Remodeling",
+        "Other"
+      ]
+    },
+    {
+      "type": "multiple_unique",
+      "text": "How many people work in your business?",
+      "options": [
+        "2-5",
+        "6-10",
+        "11-25",
+        "26-50",
+        "50+"
+      ]
+    },
+    {
+      "type": "multiple",
+      "text": "Who keeps your books today?",
+      "options": [
+        "Me",
+        "A family member",
+        "In-house bookkeeper",
+        "Outside bookkeeper",
+        "Our CPA",
+        "Nobody, really"
+      ]
+    },
+    {
+      "type": "multiple_unique",
+      "text": "How current are your books, usually?",
+      "options": [
+        "Closed every month",
+        "A month or two behind",
+        "A quarter or more behind",
+        "Caught up at tax time"
+      ]
+    },
+    {
+      "type": "multiple",
+      "text": "What frustrates you about your books and paperwork?",
+      "options": [
+        "Falling behind",
+        "The time it takes",
+        "I don't trust the numbers",
+        "I don't know my profit per job",
+        "Year-end scramble for the CPA",
+        "Sales tax",
+        "Payroll",
+        "Receipts and paperwork",
+        "My systems don't talk to each other"
+      ]
+    },
+    {
+      "type": "long",
+      "text": "Tell us more. What does that cost you?"
+    },
+    {
+      "type": "multiple",
+      "text": "Which decisions do you wish you had better numbers for?",
+      "options": [
+        "Pricing jobs",
+        "Hiring",
+        "Buying trucks or equipment",
+        "Taking on bigger jobs",
+        "Cash for slow months",
+        "Borrowing",
+        "Which work to turn down"
+      ]
+    },
+    {
+      "type": "long",
+      "text": "Tell us about one of those."
+    },
+    {
+      "type": "multiple_unique",
+      "text": "Where do you want the business in 3 years?",
+      "options": [
+        "Grow a lot",
+        "Grow some",
+        "Hold steady",
+        "Sell or step back"
+      ]
+    },
+    {
+      "type": "multiple",
+      "text": "If the back office ran itself, what would you get back?",
+      "options": [
+        "Time with family",
+        "Time to work on the business",
+        "Fewer fires",
+        "Employees who know what to do",
+        "Find where I'm losing money",
+        "Find how to earn more"
+      ]
+    },
+    {
+      "type": "long",
+      "text": "If one thing got better in the next 6 months, what would it be?"
+    },
+    {
+      "type": "long",
+      "text": "Want to keep talking?",
+      "description": "Your name, phone or email, and anyone else you think we should talk to."
+    }
+  ]
+}

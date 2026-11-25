@@ -38,6 +38,8 @@ shared with `claude`, and you revoke a single app password.
      `claude` → grant **edit** (and **manage** only if Claude should create or
      delete stacks/archive the board).
    - **Files:** open the folder → **Share** → add `claude` → read or read/write.
+   - **Forms:** open the form → **Share** → add `claude` (or a group it is
+     in). Forms the account creates itself are owned by it.
 
 4. **Create the instance config** from the sample (`instances/*/.env` is
    gitignored):
@@ -68,6 +70,8 @@ shared with `claude`, and you revoke a single app password.
   on the shared board.
 - **Work with Files:** list directories, read files, upload/update files,
   create directories, and delete within the shared folder.
+- **Run surveys in Forms:** create forms from a JSON spec, read forms shared
+  with the account, and export their responses as JSON.
 
 ## What you can ask of Claude
 
@@ -82,4 +86,4 @@ the instance.
 ## Tooling
 
 Copy `CLAUDE.md.sample` to `CLAUDE.md` (gitignored) and fill in your
-instance-specific details. It documents the `deck`, `dav`, and `jq` commands.
+instance-specific details. It documents the `deck`, `forms`, `dav`, and `jq` commands.

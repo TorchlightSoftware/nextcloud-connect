@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// forms — thin client for the NextCloud Forms API (OCS, v3).
+//
+// Usage: forms <METHOD> <PATH> [JSON_BODY]
+//   forms GET    /forms?type=shared                  # forms shared with the account
+//   forms GET    /forms                              # forms the account owns
+//   forms GET    /forms/2                            # one form, with its questions
+//   forms GET    /forms/2/submissions                # its questions + submissions
+//   forms PATCH  /forms/2 '{"keyValuePairs":{"title":"..."}}'
+//   forms DELETE /forms/2
+//
+// PATH is appended to the Forms API base. The response's OCS `data` payload is
+// written to stdout as JSON (pipe to `scripts/jq` for shaping). Exits non-zero
+// on HTTP >= 400. `create-form` and `form-responses` cover the common jobs.
+import { forms } from '../lib/forms-api.js';
+
+const [method, path, body] = process.argv.slice(2);
+
+if (!method || !path) {
+  console.error('Usage: forms <METHOD> <PATH> [JSON_BODY]');
+  process.exit(2);
+}
+
+try {
+  const data = await forms(method.toUpperCase(), path, body ? JSON.parse(body) : undefined);
+  console.log(JSON.stringify(data, null, 2));
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}

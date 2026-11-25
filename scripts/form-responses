@@ -1,0 +1,19 @@
+#!/usr/bin/env node
+// form-responses — a form's submissions as Response Rows (see lib/form.js).
+//
+//   form-responses 2            # JSON array, oldest first, answers keyed by question text
+//
+// Pipe to `scripts/jq` to slice, e.g. every answer to one question:
+//   form-responses 2 | scripts/jq '.[].answers["How many people work in your business?"]'
+import { fetchSubmissions } from '../lib/forms-api.js';
+import { toResponseRows } from '../lib/form.js';
+
+const [formId] = process.argv.slice(2);
+if (!formId) { console.error('usage: form-responses <formId>'); process.exit(2); }
+
+try {
+  console.log(JSON.stringify(toResponseRows(await fetchSubmissions(formId)), null, 2));
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}
