@@ -3,7 +3,7 @@
 // response shapes (trimmed to the fields that matter). No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseFormSpec, questionSettings, toResponseRows } from '../lib/form.js';
 
@@ -11,17 +11,25 @@ const radio = { type: 'multiple_unique', text: 'Trade?', options: ['HVAC', 'Roof
 const essay = { type: 'long', text: 'Tell us more.' };
 const spec = (extra = {}) => ({ title: 'Survey', questions: [radio, essay], ...extra });
 
-test('the saved Trades Interest Survey spec is valid', () => {
-  const file = resolve(import.meta.dirname, '../forms/trades-interest-survey.json');
-  const parsed = parseFormSpec(JSON.parse(readFileSync(file, 'utf8')));
-  assert.equal(parsed.questions.length, 12);
-});
+// Every saved spec in forms/ is a Torchlight form: valid, handed to admin, and
+// editable by the Team group.
+const formsDir = resolve(import.meta.dirname, '../forms');
+const savedSpecs = readdirSync(formsDir).filter((f) => f.endsWith('.json'));
+
+for (const file of savedSpecs) {
+  test(`saved spec ${file} is valid, owned by admin and editable by Team`, () => {
+    const parsed = parseFormSpec(JSON.parse(readFileSync(resolve(formsDir, file), 'utf8')));
+    assert.equal(parsed.owner, 'admin');
+    assert.ok(parsed.shares.some((s) => s.shareWith === 'Team' && s.permissions.includes('edit')));
+  });
+}
 
 test('a minimal spec gets its defaults', () => {
   const parsed = parseFormSpec(spec());
   assert.equal(parsed.description, '');
   assert.equal(parsed.submitMultiple, false);
   assert.deepEqual(parsed.shares, []);
+  assert.equal(parsed.owner, undefined);
 });
 
 const invalidSpecs = [
@@ -31,6 +39,7 @@ const invalidSpecs = [
   ['a text question with options', spec({ questions: [{ ...essay, options: ['a'] }] }), /questions/],
   ['an unknown question type', spec({ questions: [{ type: 'essay', text: 'Write' }] }), /questions/],
   ['an unknown share permission', spec({ shares: [{ shareType: 1, shareWith: 'Team', permissions: ['admin'] }] }), /shares/],
+  ['an empty owner', spec({ owner: '' }), /owner/],
   ['an unknown field', spec({ colour: 'blue' }), /colour/],
 ];
 

@@ -1,0 +1,24 @@
+{
+  "title": "Bookkeeping Partner Survey",
+  "description": "This survey helps us understand what bookkeepers and accountants see in their clients' finances.  If you'd like to talk more, leave your info at the end and we'll buy you a coffee!",
+  "submitMultiple": true,
+  "shares": [
+    {"shareType": 1, "shareWith": "Team", "permissions": ["submit", "edit", "results"]}
+  ],
+  "owner": "admin",
+  "questions": [
+    {"type": "multiple_unique", "text": "What best describes your practice?", "options": ["Solo bookkeeper", "Bookkeeping firm", "CPA or accounting firm", "Other"]},
+    {"type": "multiple", "text": "What top 3 industries do you serve?", "description": "Pick up to three.", "options": ["Trades and construction", "Restaurants and food", "Retail", "Professional services", "Healthcare", "Real estate", "Nonprofits", "Other"]},
+    {"type": "multiple", "text": "What software do you interact with on behalf of your clients?", "options": ["QuickBooks Online", "QuickBooks Desktop", "Xero", "Gusto", "ADP", "ServiceTitan", "Jobber", "Housecall Pro", "Square", "Stripe", "PayPal", "Spreadsheets", "Other"]},
+    {"type": "multiple", "text": "What results in the most labor for you?", "options": ["Invoices don't sync to the books", "Payments don't match up with invoices", "Receipts arrive late, or not at all", "Payroll doesn't line up with jobs", "Materials can't be tied to jobs", "Bank feeds break or duplicate", "Personal and business spending get mixed", "Chasing owners for answers"]},
+    {"type": "long", "text": "What's one process you really wish you could automate? What's holding you back?"},
+    {"type": "multiple", "text": "Where do you see your clients could save the most money?", "options": ["Invoices that never get sent or charged", "Receivables that are slow to collect", "Jobs priced below their true cost", "Materials and supplies never billed to a job", "Labor and overtime not tracked to jobs", "Software and subscriptions nobody uses", "Late fees and penalties", "Sales tax overpaid or underpaid"]},
+    {"type": "long", "text": "Are there any other major costs we missed?"},
+    {"type": "multiple", "text": "What makes these problems challenging to solve?", "options": ["They don't see the numbers in time", "They don't know it's happening", "Their systems don't talk to each other", "Their software can't do it", "Staff don't follow the process", "No time to fix it", "Fixing it seems to cost more than it's worth"]},
+    {"type": "long", "text": "Who's your favorite client to work for and why?"},
+    {"type": "multiple", "text": "What would you like to offer your clients that you can't today?", "options": ["Fixing systems that don't talk to each other", "Capturing data at the source, like receipts at purchase", "Reports that show owners where money is leaking", "Advice on cashflow and pricing", "Job costing", "Nothing more, I'm happy where I am"]},
+    {"type": "multiple", "text": "How would you like to see your company develop in the next 18 months?", "options": ["Grow my client list", "Raise my rates", "Specialize in an industry", "Add services beyond bookkeeping", "Hire or train staff", "Spend less time on manual work", "Work fewer hours", "Stay about the same"]},
+    {"type": "long", "text": "Would you be interested in exploring more on anything you mentioned above?"},
+    {"type": "long", "text": "Want to grab coffee?", "description": "Your name, phone or email."}
+  ]
+}

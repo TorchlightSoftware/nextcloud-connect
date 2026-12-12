@@ -83,7 +83,7 @@ forms DELETE /forms/2
 
 Two higher-level tools sit on `lib/forms-api.js` and the pure `lib/form.js`:
 
-- `scripts/create-form <spec.json>` — creates a NEW form from a **Form Spec**: title, description, `submitMultiple`, `shares` (`shareType` 0 user / 1 group / 3 link, `shareWith`, `permissions` of submit/edit/results/results_delete) and ordered `questions` (`multiple_unique` radio, `multiple` checkbox, `dropdown` with `options`; `short`, `long`, `date`, `datetime`, `time` without). The spec is validated in full before anything is sent. Specs live in `forms/` (e.g. `forms/trades-interest-survey.json`).
+- `scripts/create-form <spec.json>` — creates a NEW form from a **Form Spec**: title, description, `submitMultiple`, `shares` (`shareType` 0 user / 1 group / 3 link, `shareWith`, `permissions` of submit/edit/results/results_delete), an optional `owner` the finished form is handed to (the service account then keeps only what the shares grant it), and ordered `questions` (`multiple_unique` radio, `multiple` checkbox, `dropdown` with `options`; `short`, `long`, `date`, `datetime`, `time` without). The spec is validated in full before anything is sent. Specs live in `forms/` (e.g. `forms/trades-interest-survey.json`).
 - `scripts/form-responses <formId>` — submissions as **Response Rows**, oldest first: `{id, submittedAt, respondent, answers}` with answers keyed by question text (checkbox answers are arrays, unanswered single answers are null).
 
 Tests: `npm test` covers the pure helpers; `NC_INSTANCE=<name> npm run test:e2e` creates, submits to, reads back and deletes a throwaway form on a live instance.
