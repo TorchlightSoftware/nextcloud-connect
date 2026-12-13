@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// shares — thin client for the NextCloud sharing API (OCS, files_sharing v1).
+//
+// Usage: shares <METHOD> <PATH> [JSON_BODY]
+//   shares GET    "/shares?path=/Documents/Offerings"          # shares of one path
+//   shares GET    "/shares?path=/Documents/Offerings&subfiles=true"
+//   shares POST   /shares '{"path":"/Documents/Offerings","shareType":1,"shareWith":"Team","permissions":15}'
+//   shares PUT    /shares/42 '{"permissions":31}'
+//   shares DELETE /shares/42
+//
+// shareType: 0 user, 1 group, 3 public link, 12 Deck card (attaches the file
+// to the card). permissions sum read 1, update 2, create 4, delete 8, share 16.
+// The OCS `data` payload goes to stdout as JSON. Exits non-zero on HTTP >= 400.
+import { shares } from '../lib/files-api.js';
+
+const [method, path, body] = process.argv.slice(2);
+
+if (!method || !path) {
+  console.error('Usage: shares <METHOD> <PATH> [JSON_BODY]');
+  process.exit(2);
+}
+
+try {
+  const data = await shares(method.toUpperCase(), path, body ? JSON.parse(body) : undefined);
+  console.log(JSON.stringify(data, null, 2));
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}

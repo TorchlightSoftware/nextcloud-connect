@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+// canvas — promote Product Market Fit cards into a Disciplined Entrepreneurship
+// canvas on Business Model Vetting. The steps and rules are in lib/canvas.js.
+//
+//   export-board "Product Market Fit"           Export: refresh the snapshot first
+//   canvas select <slug> <card-link> [...]      Select: write selection.json
+//   (Claude composes canvas.json from it)       Compose
+//   canvas render <slug>                        render canvas.json to PPTX for review
+//   canvas publish <slug>                       Publish: Files series + Deck card
+//
+// Working files live in scratch/<instance>/canvases/<slug>/. A card link is a
+// Deck card URL or id; cards of the shared box-1 stack come along on their own.
+// Env overrides (for testing): CANVAS_SOURCE_BOARD (default "Product Market
+// Fit"), CANVAS_BOARD ("Business Model Vetting"), CANVAS_FOLDER
+// ("/Documents/Offerings", which also holds the template "DE Canvas.pptx").
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { scratchDir } from '../lib/config.js';
+import { slugOf } from '../lib/slug.js';
+import { selectSources, parseCanvas, canvasFileName, canvasId } from '../lib/canvas.js';
+import { canvasHome, readTemplate, renderCanvas, publishCanvas } from '../lib/canvas-publish.js';
+
+const sourceBoard = process.env.CANVAS_SOURCE_BOARD ?? 'Product Market Fit';
+const home = canvasHome({
+  boardName: process.env.CANVAS_BOARD ?? 'Business Model Vetting',
+  folder: process.env.CANVAS_FOLDER ?? '/Documents/Offerings',
+});
+
+const workDir = (slug) => resolve(scratchDir, 'canvases', slug);
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+const writeJson = (path, data) => writeFileSync(path, JSON.stringify(data, null, 2) + '\n');
+
+// Select: the chosen cards, with their full text for Compose to read.
+const select = (slug, links) => {
+  const snapshot = readJson(resolve(scratchDir, 'export', slugOf(sourceBoard), 'snapshot.json'));
+  const sources = selectSources(snapshot, links);
+  mkdirSync(workDir(slug), { recursive: true });
+  const path = resolve(workDir(slug), 'selection.json');
+  writeJson(path, { slug, exportedAt: snapshot.source.exportedAt, sources });
+  for (const s of sources) console.log(`  box ${s.box}  ${s.title}  (${s.stack})`);
+  console.log(`✓ ${sources.length} sources -> ${path}`);
+};
+
+const readCanvas = (slug) => parseCanvas(readJson(resolve(workDir(slug), 'canvas.json')));
+
+// Render canvas.json to a PPTX beside it, for review before publishing.
+const render = async (slug) => {
+  const canvas = readCanvas(slug);
+  const path = resolve(workDir(slug), canvasFileName(canvas));
+  writeFileSync(path, renderCanvas(await readTemplate(home.template), canvas));
+  console.log(`✓ ${canvasId(canvas)} -> ${path}`);
+};
+
+const publish = async (slug) => {
+  const canvas = readCanvas(slug);
+  const { cardLink, filePath } = await publishCanvas(canvas, home);
+  console.log(`✓ ${canvasId(canvas)} -> ${filePath}\n  card: ${cardLink}`);
+};
+
+const [command, slug, ...links] = process.argv.slice(2);
+const commands = { select: () => select(slug, links), render: () => render(slug), publish: () => publish(slug) };
+
+if (!commands[command] || !slug || (command === 'select' && !links.length)) {
+  console.error('Usage: canvas select <slug> <card-link> [...] | canvas render <slug> | canvas publish <slug>');
+  process.exit(2);
+}
+
+try {
+  await commands[command]();
+} catch (err) {
+  console.error(err.message);
+  process.exit(1);
+}

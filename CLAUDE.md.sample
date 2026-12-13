@@ -64,6 +64,21 @@ dav MKCOL    "/Shared/sub/"          # create directory (recursive)
 parent is missing; `dav PUT` runs a recursive `createDirectory` on the parent
 first, so uploading to a new nested path just works.
 
+## `scripts/shares` — Files sharing (OCS JSON)
+
+```
+shares <METHOD> <PATH> [JSON_BODY]
+```
+
+PATH is appended to `…/ocs/v2.php/apps/files_sharing/api/v1`. The OCS `data` payload goes to stdout as JSON. Exits non-zero on HTTP >= 400. `shareType` 0 user, 1 group, 3 public link, 12 Deck card (attaches the file to the card, without a second copy); `permissions` sums read 1, update 2, create 4, delete 8, share 16.
+
+```
+shares GET    "/shares?path=/Documents/Offerings"            # shares of one path
+shares GET    "/shares?path=/Documents/Offerings&subfiles=true"  # shares of the files inside
+shares POST   /shares '{"path":"/Documents/Offerings","shareType":1,"shareWith":"Team","permissions":15}'
+shares DELETE /shares/42
+```
+
 ## `scripts/forms` — Forms surveys (OCS JSON)
 
 ```
@@ -86,7 +101,7 @@ Two higher-level tools sit on `lib/forms-api.js` and the pure `lib/form.js`:
 - `scripts/create-form <spec.json>` — creates a NEW form from a **Form Spec**: title, description, `submitMultiple`, `shares` (`shareType` 0 user / 1 group / 3 link, `shareWith`, `permissions` of submit/edit/results/results_delete), an optional `owner` the finished form is handed to (the service account then keeps only what the shares grant it), and ordered `questions` (`multiple_unique` radio, `multiple` checkbox, `dropdown` with `options`; `short`, `long`, `date`, `datetime`, `time` without). The spec is validated in full before anything is sent. Specs live in `forms/` (e.g. `forms/trades-interest-survey.json`).
 - `scripts/form-responses <formId>` — submissions as **Response Rows**, oldest first: `{id, submittedAt, respondent, answers}` with answers keyed by question text (checkbox answers are arrays, unanswered single answers are null).
 
-Tests: `npm test` covers the pure helpers; `NC_INSTANCE=<name> npm run test:e2e` creates, submits to, reads back and deletes a throwaway form on a live instance.
+Tests: `npm test` covers the pure helpers; `NC_INSTANCE=<name> npm run test:e2e` runs against a live instance: it creates, submits to, reads back and deletes a throwaway form, and publishes two canvas revisions to a throwaway board and folder.
 
 ## `scripts/jq`
 

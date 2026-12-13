@@ -86,4 +86,4 @@ the instance.
 ## Tooling
 
 Copy `CLAUDE.md.sample` to `CLAUDE.md` (gitignored) and fill in your
-instance-specific details. It documents the `deck`, `forms`, `dav`, and `jq` commands.
+instance-specific details. It documents the `deck`, `forms`, `dav`, `shares` and `jq` commands.

@@ -3,7 +3,7 @@
 // (trimmed to the fields that matter). No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toSnapshot, cardsWithAttachments, boardSlug } from '../lib/board-snapshot.js';
+import { toSnapshot, cardsWithAttachments } from '../lib/board-snapshot.js';
 
 const user = (uid) => ({ primaryKey: uid, uid, displayname: uid, type: 0 });
 const label = (id, title, color) => ({ id, title, color, boardId: 2 });
@@ -138,11 +138,3 @@ test('cardsWithAttachments names the cards whose attachments the snapshot cannot
   ];
   assert.deepEqual(cardsWithAttachments(stacks), [{ id: 2, title: 'has file', attachmentCount: 2 }]);
 });
-
-for (const [title, slug] of [
-  ['Sproutz Books', 'sproutz-books'],
-  ['Welcome to Nextcloud Deck!', 'welcome-to-nextcloud-deck'],
-  ['P1 · Asset Report', 'p1-asset-report'],
-]) {
-  test(`boardSlug("${title}") -> ${slug}`, () => assert.equal(boardSlug(title), slug));
-}

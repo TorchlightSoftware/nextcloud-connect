@@ -16,7 +16,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { instance, url, scratchDir } from '../lib/config.js';
 import { deck, findBoard, getComments } from '../lib/deck-api.js';
-import { toSnapshot, cardsWithAttachments, boardSlug } from '../lib/board-snapshot.js';
+import { toSnapshot, cardsWithAttachments } from '../lib/board-snapshot.js';
+import { slugOf } from '../lib/slug.js';
 
 const exportDir = resolve(scratchDir, 'export');
 
@@ -45,7 +46,7 @@ const exportBoard = async (boardId, exportedAt) => {
   }
 
   const snapshot = toSnapshot({ source: { instance, url, exportedAt }, ...raw });
-  const dir = resolve(exportDir, boardSlug(snapshot.board.title));
+  const dir = resolve(exportDir, slugOf(snapshot.board.title));
   mkdirSync(dir, { recursive: true });
   writeJson(resolve(dir, 'raw.json'), raw);
   writeJson(resolve(dir, 'snapshot.json'), snapshot);
