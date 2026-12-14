@@ -60,7 +60,8 @@ shared with `claude`, and you revoke a single app password.
    ```
 
    Record the instance-specific details (shared folder names, board ids) where
-   your Claude sessions will see them — e.g. `~/.claude/tools.md`.
+   your Claude sessions will see them — e.g. `~/.claude/tools.local.md`, the
+   per-machine tools file of [claude-config](https://github.com/TorchlightSoftware/claude-config).
 
 5. **Install dependencies:** `npm install` (pulls `webdav` and `node-jq`).
 
